@@ -1,0 +1,74 @@
+package com.vikas.controller;
+
+import java.io.IOException;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.vikas.bean.Admin;
+import com.vikas.bean.Driver;
+import com.vikas.bean.Shipment;
+import com.vikas.service.AdminService;
+import com.vikas.service.ShipmentService;
+
+import jakarta.servlet.http.HttpSession;
+
+
+@RequestMapping("/admin")
+@Controller
+public class AdminController {
+	@Autowired
+	private AdminService adminService;
+	@Autowired
+	private ShipmentService shipmentService;
+	
+	@PostMapping("/login")
+	public String login(@ModelAttribute Admin admin , HttpSession session,RedirectAttributes ra) throws IOException {
+		Admin a=adminService.login(admin);
+		if(a!=null) {
+			session.setAttribute("admin", a);
+			return "redirect:/admin/admin-dashboard";
+		}else {
+			ra.addFlashAttribute("error", "Invalid Credentials!");
+			return "redirect:/login";
+		}
+	}
+	@GetMapping("/admin-dashboard")
+	public String adminDashboard(HttpSession session, Model m,RedirectAttributes ra) {
+		if(session.getAttribute("admin")==null) {
+			ra.addFlashAttribute("error", "Please Login First!");
+			return "redirect:/login";
+		}
+		List<Shipment> shipments=shipmentService.getAllShipments();
+		m.addAttribute("shipments",shipments);
+		return "admin/admin-dashboard";
+	}
+	@GetMapping("/drs")
+	public String drivers( ) {
+		return "admin/drivers";
+	}
+	@GetMapping("/drivers")
+	public String drivers( @RequestParam(required = false)String status , RedirectAttributes ra) {
+		List<Driver> drivers=adminService.getAllDrivers(status==null?"All":status);
+		ra.addFlashAttribute("drivers",drivers);
+		return "redirect:/admin/drs";
+	}
+	@GetMapping("/DriverStatus")
+	public String driverStatus(@RequestParam String status,@RequestParam String email) {
+		adminService.setStatus(status,email);
+		return "redirect:/admin/drivers";
+	}
+	@PostMapping("/DriverDetails")
+	public String driverDetails(@RequestParam String email, Model m) {
+		m.addAttribute("driver",adminService.getDriver(email));
+		return "admin/driver_details";
+	}
+}
